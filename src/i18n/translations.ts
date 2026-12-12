@@ -30,6 +30,29 @@ export interface AppStrings {
   urlProtocolError: string;
   urlInvalidError: string;
   sessionLockedCompletedError: string;
+  // Persetujuan Aturan Ujian & Kesiapan Aksesibilitas Android
+  examAgreementTitle: string;
+  examAgreementLabel: string;
+  examAgreementRequiredError: string;
+  readinessSectionTitle: string;
+  readinessModeNative: string;
+  readinessModeWeb: string;
+  readinessAccessibilityActive: string;
+  readinessAccessibilityGuide: string;
+  accessibilityBtn: string;
+  accessibilityWebNotice: string;
+  // Pop-up Persetujuan Masuk Ujian
+  consentModalTitle: string;
+  consentModalSubtitle: string;
+  consentLockTitle: string;
+  consentLockDesc: string;
+  consentVolumeNote: string;
+  consentAccessibilityTitle: string;
+  consentAccessibilityDesc: string;
+  consentOpenAccessibilityBtn: string;
+  consentConfirmBtn: string;
+  cancelBtn: string;
+  openConsentShortcutBtn: string;
   // Pemindai QR
   qrTitle: string;
   qrSubtitle: string;
@@ -197,10 +220,37 @@ export const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
       'Tautan soal akan dihapus otomatis setelah ujian selesai. Sesi yang sudah selesai dikunci hingga diberikan tautan atau kode QR baru.',
     urlEmptyError: 'Masukkan tautan soal ujian terlebih dahulu.',
     urlBlockedError: 'Format tautan ini tidak diizinkan demi keamanan ujian.',
-    urlProtocolError: 'Hanya tautan HTTP atau HTTPS yang diperbolehkan.',
+    urlProtocolError: 'Tautan ujian harus diawali dengan https:// atau http://.',
     urlInvalidError: 'Format tautan ujian tidak valid. Periksa kembali alamat yang dimasukkan.',
     sessionLockedCompletedError:
       'Sesi untuk tautan ini sudah selesai dan dikunci. Gunakan tautan baru atau pindai kode QR baru dari pengawas.',
+    examAgreementTitle: 'Persetujuan Aturan Ujian',
+    examAgreementLabel:
+      'Saya bersedia mengikuti ujian dalam layar penuh terkunci, tidak keluar dari aplikasi, tidak menarik bilah status, serta tidak membuka aplikasi mengambang atau layar belah.',
+    examAgreementRequiredError:
+      'Centang persetujuan aturan ujian terlebih dahulu sebelum masuk ke ruang ujian.',
+    readinessSectionTitle: 'Kesiapan Perangkat & Aksesibilitas',
+    readinessModeNative: 'Mode APK Android Native aktif (FLAG_SECURE & Lock Task)',
+    readinessModeWeb: 'Mode Pratinjau Web (penguncian sistem penuh aktif di APK Android)',
+    readinessAccessibilityActive: 'Layanan Aksesibilitas terdeteksi aktif',
+    readinessAccessibilityGuide: 'Aksesibilitas perlu diatur di Pengaturan Android',
+    accessibilityBtn: 'Pengaturan Aksesibilitas',
+    accessibilityWebNotice:
+      'Menu Pengaturan Aksesibilitas sistem hanya dapat dibuka langsung saat aplikasi dijalankan sebagai APK Android.',
+    consentModalTitle: 'Konfirmasi & Persetujuan Ujian',
+    consentModalSubtitle:
+      'Setujui aturan pengamanan layar dan cek izin aksesibilitas sebelum memulai sesi.',
+    consentLockTitle: 'Kunci Layar Saat Pengerjaan Ujian',
+    consentLockDesc:
+      'Saya bersedia mengikuti ujian dalam mode layar penuh terkunci, tidak keluar dari aplikasi, tidak membuka aplikasi mengambang / layar belah, dan tidak menurunkan volume perangkat selama ujian berlangsung.',
+    consentVolumeNote: 'Volume perangkat otomatis dijaga aktif minimal 70%',
+    consentAccessibilityTitle: 'Izin & Pengaturan Aksesibilitas',
+    consentAccessibilityDesc:
+      'Saya telah memeriksa pengaturan Aksesibilitas perangkat agar proteksi layar ujian berjalan optimal.',
+    consentOpenAccessibilityBtn: 'Buka Pengaturan Aksesibilitas',
+    consentConfirmBtn: 'Setuju & Masuk Ujian',
+    cancelBtn: 'Batal',
+    openConsentShortcutBtn: 'Cek Izin & Aksesibilitas',
     qrTitle: 'Pindai Kode QR Ujian',
     qrSubtitle: 'Arahkan kamera ke kode QR soal atau unggah gambar QR.',
     qrStarting: 'Menyiapkan kamera...',
@@ -375,10 +425,37 @@ export const TRANSLATIONS: Record<AppLanguage, AppStrings> = {
       'Exam links are auto-cleared on finish. Completed sessions remain locked until a new link or new QR code is provided.',
     urlEmptyError: 'Please enter an exam link first.',
     urlBlockedError: 'This URL format is blocked for exam security.',
-    urlProtocolError: 'Only HTTP or HTTPS links are permitted.',
+    urlProtocolError: 'Exam links must start with https:// or http://.',
     urlInvalidError: 'Invalid exam URL format. Please check the entered address.',
     sessionLockedCompletedError:
       'This exam session link has already been completed and locked. Please use a new link or scan a new QR code from your proctor.',
+    examAgreementTitle: 'Exam Rules Agreement',
+    examAgreementLabel:
+      'I agree to stay in locked fullscreen during the exam, without leaving the app, pulling down the status bar, or opening floating/split-screen apps.',
+    examAgreementRequiredError:
+      'Please check the exam rules agreement before entering the exam session.',
+    readinessSectionTitle: 'Device Readiness & Accessibility',
+    readinessModeNative: 'Native Android APK active (FLAG_SECURE & Lock Task)',
+    readinessModeWeb: 'Web Preview mode (full system lock runs inside the Android APK)',
+    readinessAccessibilityActive: 'Accessibility Service detected as active',
+    readinessAccessibilityGuide: 'Configure Accessibility in Android System Settings',
+    accessibilityBtn: 'Accessibility Settings',
+    accessibilityWebNotice:
+      'System Accessibility Settings can only be opened directly when running inside the Android APK.',
+    consentModalTitle: 'Exam Consent & Readiness',
+    consentModalSubtitle:
+      'Confirm the screen-lock rules and verify Android accessibility settings before starting.',
+    consentLockTitle: 'Lock Screen During Exam',
+    consentLockDesc:
+      'I agree to stay in locked fullscreen during the exam, without leaving the app, opening floating or split-screen apps, or lowering the device volume.',
+    consentVolumeNote: 'Device volume is kept active at a minimum threshold',
+    consentAccessibilityTitle: 'Accessibility Permission & Settings',
+    consentAccessibilityDesc:
+      'I have checked device Accessibility settings so exam screen protection works properly.',
+    consentOpenAccessibilityBtn: 'Open Accessibility Settings',
+    consentConfirmBtn: 'Agree & Enter Exam',
+    cancelBtn: 'Cancel',
+    openConsentShortcutBtn: 'Check Rules & Accessibility',
     qrTitle: 'Scan Exam QR Code',
     qrSubtitle: 'Point the camera at the exam QR code or upload a QR image.',
     qrStarting: 'Starting camera...',

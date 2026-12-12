@@ -9,14 +9,20 @@ import {
   QrCode,
   Settings as SettingsIcon,
 } from 'lucide-react';
+import { ExamConsentModal } from './components/ExamConsentModal';
 import { ExamSessionView } from './components/ExamSessionView';
 import { HistoryView } from './components/HistoryView';
 import { HomePortalView } from './components/HomePortalView';
+import { PageWatermark } from './components/PageWatermark';
 import { QrScannerModal } from './components/QrScannerModal';
 import { SettingsView } from './components/SettingsView';
 import { TopStatusBar } from './components/TopStatusBar';
 import { TRANSLATIONS } from './i18n/translations';
 import { examAlarmAudio } from './services/alarmAudio';
+import {
+  getDeviceSecurityReadiness,
+  openAndroidAccessibilitySettings,
+} from './services/androidBridge';
 import { ensureGsapPlugins, gsap, ScrollTrigger } from './services/motionSetup';
 import {
   appendHistoryRecord,
@@ -50,6 +56,14 @@ export default function App() {
 
   const [urlInput, setUrlInput] = useState('');
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const [pendingExamPayload, setPendingExamPayload] = useState<{
+    sessionTitle: string;
+    targetUrl: string;
+  } | null>(null);
+  const [accessibilityReady, setAccessibilityReady] = useState<boolean>(
+    () => getDeviceSecurityReadiness().accessibilityReady
+  );
+  const [accessibilityWebNotice, setAccessibilityWebNotice] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveExamSession | null>(null);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
@@ -87,11 +101,11 @@ export default function App() {
     ensureGsapPlugins();
 
     const lenis = new Lenis({
-      duration: 0.9,
+      duration: 0.58,
       easing: (x) => Math.min(1, 1.001 - Math.pow(2, -10 * x)),
       smoothWheel: true,
       syncTouch: false,
-      wheelMultiplier: 0.95,
+      wheelMultiplier: 1,
       prevent: (node) =>
         node instanceof HTMLElement &&
         (node.tagName === 'INPUT' ||
@@ -119,12 +133,12 @@ export default function App() {
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (isQrOpen) {
+    if (isQrOpen || pendingExamPayload !== null) {
       lenis.stop();
     } else {
       lenis.start();
     }
-  }, [isQrOpen]);
+  }, [isQrOpen, pendingExamPayload]);
 
   // Deteksi keyboard virtual berbasis tinggi viewport aktual sehingga navigasi bawah selalu kembali stabil
   useEffect(() => {
@@ -275,7 +289,7 @@ export default function App() {
       );
 
       if (isEditableField) {
-        if (e.type === 'copy' || e.type === 'cut' || e.type === 'contextmenu') {
+        if (e.type === 'copy' || e.type === 'cut') {
           e.preventDefault();
         }
         return;
@@ -328,6 +342,38 @@ export default function App() {
     []
   );
 
+  const handleRequestExamConsent = useCallback(
+    (payload: { sessionTitle: string; targetUrl: string }) => {
+      setSessionAlert(null);
+      setIsKeyboardOpen(false);
+      setAccessibilityWebNotice(null);
+      setAccessibilityReady(getDeviceSecurityReadiness().accessibilityReady);
+      setPendingExamPayload(payload);
+    },
+    []
+  );
+
+  const handleOpenAccessibilityFromModal = useCallback(() => {
+    const opened = openAndroidAccessibilitySettings();
+    if (!opened) {
+      setAccessibilityWebNotice(t.accessibilityWebNotice);
+      return;
+    }
+    setAccessibilityWebNotice(null);
+    window.setTimeout(() => {
+      setAccessibilityReady(getDeviceSecurityReadiness().accessibilityReady);
+    }, 600);
+  }, [t.accessibilityWebNotice]);
+
+  const handleConfirmExamConsent = useCallback(() => {
+    if (!pendingExamPayload) return;
+    const payload = pendingExamPayload;
+    setPendingExamPayload(null);
+    setAccessibilityWebNotice(null);
+    examAlarmAudio.primeAudio();
+    handleStartExam(payload);
+  }, [handleStartExam, pendingExamPayload]);
+
   const handleQrDetected = useCallback(
     (decodedText: string) => {
       setIsQrOpen(false);
@@ -351,12 +397,12 @@ export default function App() {
       }
 
       setUrlInput(decodedText);
-      handleStartExam({
+      handleRequestExamConsent({
         sessionTitle: settings.defaultSessionTitle,
         targetUrl: check.normalizedUrl,
       });
     },
-    [handleStartExam, settings.defaultSessionTitle, t]
+    [handleRequestExamConsent, settings.defaultSessionTitle, t]
   );
 
   // Auto-hapus link soal, kunci sesi agar tidak bisa dimasuki ulang, matikan alarm, dan rapikan scroll
@@ -464,18 +510,18 @@ export default function App() {
           <TopStatusBar title={t.appName} t={t} isExamActive={false} />
 
           <main
-            className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 ${
-              isKeyboardOpen ? 'pb-6' : 'pb-28'
+            className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 ${
+              isKeyboardOpen ? 'pb-6' : 'pb-32'
             } md:pb-12`}
           >
             <nav
               aria-label="Navigasi Utama"
-              className="hidden md:flex items-center justify-center gap-2.5 mb-6"
+              className="hidden md:flex items-center justify-center gap-2.5 mb-7"
             >
               <div
-                className={`app-surface grid grid-cols-3 items-center gap-1 p-1.5 ${
-                  settings.uiStyle === 'liquid_glass' ? '!rounded-full' : ''
-                }`}
+                className={`app-surface ${
+                  settings.uiStyle === 'liquid_glass' ? 'liquid-glass-surface !rounded-full' : ''
+                } grid grid-cols-3 items-center gap-1 p-1.5`}
               >
                 {navItems.map((item) => {
                   const Icon = item.icon;
@@ -499,13 +545,13 @@ export default function App() {
                           layoutId="desktop-nav-active"
                           transition={{
                             type: 'spring',
-                            stiffness: 420,
-                            damping: 34,
+                            stiffness: 460,
+                            damping: 32,
                             duration: shouldReduceMotion ? 0 : undefined,
                           }}
                           className={`absolute inset-0 ${
                             isLiquid
-                              ? 'rounded-full bg-white/50 border border-white/85 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.9),0_3px_10px_rgba(0,0,0,0.08)]'
+                              ? 'rounded-full bg-white/58 border border-white/88 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.94),0_3px_10px_rgba(0,0,0,0.08)]'
                               : 'rounded-lg bg-[var(--accent-soft-tint)] border border-[var(--accent-soft-border)]'
                           }`}
                         />
@@ -517,18 +563,22 @@ export default function App() {
                 })}
               </div>
 
-              <button
+              <motion.button
                 type="button"
+                whileHover={shouldReduceMotion ? undefined : { y: -1 }}
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => setIsQrOpen(true)}
                 aria-label={t.scanShortcutLabel}
                 title={t.scanShortcutLabel}
                 className={`app-surface btn-press min-h-[48px] px-4 ${
-                  settings.uiStyle === 'liquid_glass' ? '!rounded-full' : 'rounded-xl'
+                  settings.uiStyle === 'liquid_glass'
+                    ? 'liquid-glass-surface !rounded-full'
+                    : 'rounded-xl'
                 } text-xs font-semibold text-[var(--accent-primary)] flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer`}
               >
                 <QrCode className="w-4 h-4 shrink-0" />
                 <span>{t.scanShortcutLabel}</span>
-              </button>
+              </motion.button>
             </nav>
 
             <AnimatePresence>
@@ -538,7 +588,7 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
-                  className={`max-w-4xl mx-auto mb-5 rounded-xl px-4 py-3 border flex items-center justify-between gap-3 text-xs sm:text-sm ${
+                  className={`max-w-5xl mx-auto mb-5 rounded-xl px-4 py-3 border flex items-center justify-between gap-3 text-xs sm:text-sm ${
                     sessionAlert.type === 'warning'
                       ? 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]'
                       : 'app-glass-callout-accent text-[var(--accent-ink-strong)]'
@@ -566,11 +616,11 @@ export default function App() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
-                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
                 transition={{
-                  duration: shouldReduceMotion ? 0 : 0.18,
+                  duration: shouldReduceMotion ? 0 : 0.17,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 onAnimationComplete={() => {
@@ -583,7 +633,7 @@ export default function App() {
                   <HomePortalView
                     settings={settings}
                     t={t}
-                    onStartExam={handleStartExam}
+                    onStartExam={handleRequestExamConsent}
                     onOpenQrScanner={() => setIsQrOpen(true)}
                     urlInput={urlInput}
                     onChangeUrlInput={setUrlInput}
@@ -608,6 +658,8 @@ export default function App() {
                 )}
               </motion.div>
             </AnimatePresence>
+
+            <PageWatermark />
           </main>
 
           {/* Bottom Nav Bar: Kapsul Mengambang di Liquid Glass vs Docked Rapi di Style Lainnya + Pintasan Scan QR */}
@@ -721,6 +773,16 @@ export default function App() {
             t={t}
             onDetectedUrl={handleQrDetected}
             onClose={() => setIsQrOpen(false)}
+          />
+
+          <ExamConsentModal
+            open={pendingExamPayload !== null}
+            t={t}
+            onClose={() => setPendingExamPayload(null)}
+            onConfirmStart={handleConfirmExamConsent}
+            onOpenAccessibilitySettings={handleOpenAccessibilityFromModal}
+            accessibilityReady={accessibilityReady}
+            accessibilityWebNotice={accessibilityWebNotice}
           />
         </>
       )}

@@ -60,6 +60,55 @@ jobs:
           npx cap sync android
           chmod +x android/gradlew
 
+      - name: Sync native MainActivity, AndroidManifest, and APK launcher icons
+        run: |
+          set -e
+          mkdir -p android/app/src/main/java/com/rwnt/ujiankita/exambrowser
+          cp android-native/app/src/main/java/com/rwnt/ujiankita/exambrowser/MainActivity.java \
+            android/app/src/main/java/com/rwnt/ujiankita/exambrowser/MainActivity.java
+          cp android-native/app/src/main/AndroidManifest.xml \
+            android/app/src/main/AndroidManifest.xml
+
+          # Pastikan ikon launcher Android APK identik dengan public/assets/app-icon.png
+          if [ -f "public/assets/app-icon.png" ]; then
+            python3 - <<'PY' || true
+          import os, subprocess, sys
+          try:
+              from PIL import Image
+          except ImportError:
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pillow"])
+              from PIL import Image
+
+          src = Image.open("public/assets/app-icon.png").convert("RGBA")
+          res_dir = "android/app/src/main/res"
+
+          sizes = {
+              "mdpi": (48, 108, 78),
+              "hdpi": (72, 162, 118),
+              "xhdpi": (96, 216, 158),
+              "xxhdpi": (144, 324, 236),
+              "xxxhdpi": (192, 432, 316),
+          }
+          for density, (px, fg_size, inner_size) in sizes.items():
+              out_dir = os.path.join(res_dir, f"mipmap-{density}")
+              os.makedirs(out_dir, exist_ok=True)
+              resized = src.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"), format="PNG")
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"), format="PNG")
+
+              fg_canvas = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
+              fg_inner = src.resize((inner_size, inner_size), Image.Resampling.LANCZOS)
+              offset = (fg_size - inner_size) // 2
+              fg_canvas.paste(fg_inner, (offset, offset), fg_inner)
+              fg_canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"), format="PNG")
+
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          with open(os.path.join(values_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F5DEC0</color>\n</resources>\n')
+          PY
+          fi
+
       # Catatan: Penguncian bilah status (status bar) dan blokir floating app / split screen
       # di level sistem Android dijalankan oleh lapisan native Android (MainActivity / AndroidManifest)
       # di dalam folder android/ saat APK berjalan di perangkat.

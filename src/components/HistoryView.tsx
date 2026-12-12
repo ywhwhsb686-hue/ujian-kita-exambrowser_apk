@@ -97,16 +97,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       const cards = gsap.utils.toArray<HTMLElement>('.history-gsap-card', scope);
       if (cards.length === 0) return;
 
-      gsap.set(cards, { opacity: 0, y: 14 });
+      gsap.set(cards, { opacity: 0, y: 10 });
       ScrollTrigger.batch(cards, {
-        start: 'top 92%',
+        start: 'top 94%',
         once: true,
         onEnter: (batch) => {
           gsap.to(batch, {
             opacity: 1,
             y: 0,
-            duration: 0.34,
-            stagger: 0.055,
+            duration: 0.22,
+            stagger: 0.04,
             ease: 'power2.out',
             force3D: true,
             clearProps: 'transform,opacity',

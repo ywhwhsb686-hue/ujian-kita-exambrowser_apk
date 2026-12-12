@@ -1,49 +1,9 @@
 import { BatteryStatusState } from '../types/exam';
 
 /**
- * Modul Bridge Native Android (WebView @JavascriptInterface & Capacitor Plugin)
- * Disimpan terpisah di balik layar untuk integrasi APK Android lintas versi (Android 7 - Android 17).
- *
- * Catatan Integrasi APK Android:
- * ------------------------------
- * 1. Jarak Aman Kamera Poni / Punch-Hole / Waterdrop (DisplayCutout):
- *    - Aktifkan `WindowCompat.setDecorFitsSystemWindows(window, false)` dan baca tinggi
- *      `windowInsets.displayCutout?.safeInsetTop` lalu ekspos melalui `getDisplayCutoutTopPx()`
- *      agar bar informasi atas tidak pernah tertutup kamera depan.
- * 2. Blokir Menu Konteks Salin/Tempel WebView:
- *    - Pasang `webView.setOnLongClickListener { true }` dan `webView.isLongClickable = false`
- *      saat sesi ujian aktif, serta override `Activity.onActionModeStarted` untuk langsung
- *      memanggil `mode.finish()` agar menu Salin / Tempel / Pilih Semua Android tidak muncul.
- * 3. Anti-Floating App, Multi-Window & Penguncian Bilah Status (Android 7 - Android 17):
- *    - Catatan Teknis Batasan Browser Web: Pada browser web biasa, sistem operasi Android
- *      membatasi halaman web sehingga bilah status (status bar) tetap dapat ditarik pengguna.
- *      Penguncian bilah status sepenuhnya agar tidak bisa ditarik saat alarm berbunyi maupun
- *      penguncian layar penuh lintas versi Android (Android 7–17) harus dilakukan pada lapisan
- *      native Android (WebView / Capacitor / Android Studio), karena browser web dibatasi OS:
- *      (a) Immersive Sticky Mode: `WindowCompat.getInsetsController(window, window.decorView)`
- *          dengan `systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`
- *          dan `hide(WindowInsetsCompat.Type.systemBars())`.
- *      (b) Lock Task Mode: panggil `startLockTask()` (Screen Pinning / Device Owner Kiosk)
- *          saat ujian dimulai dan `stopLockTask()` hanya ketika tombol Selesai ditekan.
- *      (c) AccessibilityService (opsional sesuai kebijakan sekolah & batasan OS Android):
- *          membantu menutup/mencegah panel notifikasi & recent apps pada perangkat non-Device-Owner.
- *      (d) AndroidManifest.xml & MainActivity.kt: `android:resizeableActivity="false"`,
- *          `android:supportsPictureInPicture="false"`, `FLAG_SECURE`, `HIDE_OVERLAY_WINDOWS`
- *          (Android 12+), `onMultiWindowModeChanged`, dan `onWindowFocusChanged`.
- * 4. Audio Alarm Ramah Pengguna:
- *    - Tidak mengunci tombol volume perangkat secara permanen sehingga pengguna tetap bisa
- *      menurunkan volume fisik saat alarm berbunyi, dan alarm berhenti sesuai durasi/kondisi.
- * 5. Struktur Aset Ikon Build APK Android (Android Studio / Capacitor):
- *    - Sumber utama ikon web & generator APK: `public/assets/app-icon.png` (1254x1254 PNG).
- *    - Saat build APK via Android Studio Image Asset Studio atau `@capacitor/assets`,
- *      hasilkan dan tempatkan ikon peluncur pada direktori `android/app/src/main/res/`:
- *      - `mipmap-mdpi/ic_launcher.png` & `ic_launcher_round.png` (48x48 px)
- *      - `mipmap-hdpi/ic_launcher.png` & `ic_launcher_round.png` (72x72 px)
- *      - `mipmap-xhdpi/ic_launcher.png` & `ic_launcher_round.png` (96x96 px)
- *      - `mipmap-xxhdpi/ic_launcher.png` & `ic_launcher_round.png` (144x144 px)
- *      - `mipmap-xxxhdpi/ic_launcher.png` & `ic_launcher_round.png` (192x192 px)
- *      - `mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml` (Adaptive Icon >= Android 8)
- *      - `drawable/ic_launcher_background.xml` (`#F5DEC0`) & `mipmap-xxxhdpi/ic_launcher_foreground.png` (432x432 px)
+ * Modul Bridge Native Android (WebView @JavascriptInterface & Capacitor MainActivity)
+ * Menyinkronkan state penguncian layar ujian, Lock Task Mode, pengaturan aksesibilitas,
+ * deteksi jendela mengambang / multi-window, serta pembacaan baterai & notch perangkat.
  */
 
 export const ANDROID_APK_ICON_STRUCTURE = {
@@ -66,12 +26,22 @@ export interface NativeAndroidExamInterface {
   getBatteryLevel?: () => number;
   isBatteryCharging?: () => boolean;
   getDisplayCutoutTopPx?: () => number;
+  setExamLockState?: (active: boolean) => void;
+  setExamLockStateWithVolume?: (active: boolean, minVolumeLevel: number) => void;
   startExamLockMode?: () => void;
   stopExamLockMode?: () => void;
+  openAccessibilitySettings?: () => void;
+  isAccessibilityServiceEnabled?: () => boolean;
   setExamSelectionBlocked?: (blocked: boolean) => void;
   hasOverlayRisk?: () => boolean;
   isInMultiWindowMode?: () => boolean;
   collapseStatusBar?: () => void;
+}
+
+export interface DeviceSecurityReadiness {
+  isNativeApk: boolean;
+  accessibilityReady: boolean;
+  fullscreenSupported: boolean;
 }
 
 declare global {
@@ -89,6 +59,41 @@ declare global {
 export const isNativeBridgeAvailable = (): boolean => {
   return typeof window !== 'undefined' && Boolean(window.AndroidExamBridge);
 };
+
+export function getDeviceSecurityReadiness(): DeviceSecurityReadiness {
+  const isNativeApk = isNativeBridgeAvailable();
+  let accessibilityReady = false;
+
+  if (isNativeApk && window.AndroidExamBridge?.isAccessibilityServiceEnabled) {
+    try {
+      accessibilityReady = Boolean(window.AndroidExamBridge.isAccessibilityServiceEnabled());
+    } catch {
+      accessibilityReady = false;
+    }
+  }
+
+  const fullscreenSupported =
+    typeof document !== 'undefined' &&
+    Boolean(document.documentElement?.requestFullscreen || isNativeApk);
+
+  return {
+    isNativeApk,
+    accessibilityReady,
+    fullscreenSupported,
+  };
+}
+
+export function openAndroidAccessibilitySettings(): boolean {
+  if (window.AndroidExamBridge?.openAccessibilitySettings) {
+    try {
+      window.AndroidExamBridge.openAccessibilitySettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 export function getNativeCutoutTopInsetPx(): number {
   if (window.AndroidExamBridge?.getDisplayCutoutTopPx) {
@@ -135,10 +140,18 @@ export async function readBatteryStatus(): Promise<BatteryStatusState> {
   };
 }
 
-export async function enterProtectedExamScreen(enforceFullscreen: boolean): Promise<void> {
-  if (window.AndroidExamBridge?.startExamLockMode) {
+export async function enterProtectedExamScreen(
+  enforceFullscreen: boolean,
+  minVolumeLevel = 10
+): Promise<void> {
+  if (window.AndroidExamBridge?.setExamLockStateWithVolume) {
+    window.AndroidExamBridge.setExamLockStateWithVolume(true, minVolumeLevel);
+  } else if (window.AndroidExamBridge?.setExamLockState) {
+    window.AndroidExamBridge.setExamLockState(true);
+  } else if (window.AndroidExamBridge?.startExamLockMode) {
     window.AndroidExamBridge.startExamLockMode();
   }
+
   if (window.AndroidExamBridge?.setExamSelectionBlocked) {
     window.AndroidExamBridge.setExamSelectionBlocked(true);
   }
@@ -161,7 +174,9 @@ export async function exitProtectedExamScreen(): Promise<void> {
   if (window.AndroidExamBridge?.setExamSelectionBlocked) {
     window.AndroidExamBridge.setExamSelectionBlocked(false);
   }
-  if (window.AndroidExamBridge?.stopExamLockMode) {
+  if (window.AndroidExamBridge?.setExamLockState) {
+    window.AndroidExamBridge.setExamLockState(false);
+  } else if (window.AndroidExamBridge?.stopExamLockMode) {
     window.AndroidExamBridge.stopExamLockMode();
   }
   if (document.fullscreenElement && document.exitFullscreen) {

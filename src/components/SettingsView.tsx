@@ -19,7 +19,9 @@ import {
   Moon,
   Palette,
   RefreshCw,
+  Settings2,
   Shield,
+  ShieldCheck,
   Smartphone,
   Sun,
   User,
@@ -31,7 +33,9 @@ import {
 import { AppStrings } from '../i18n/translations';
 import { examAlarmAudio } from '../services/alarmAudio';
 import {
+  getDeviceSecurityReadiness,
   getNativeCutoutTopInsetPx,
+  openAndroidAccessibilitySettings,
   readBatteryStatus,
 } from '../services/androidBridge';
 import { ensureGsapPlugins, gsap, prefersReducedMotion, ScrollTrigger } from '../services/motionSetup';
@@ -96,6 +100,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [isTestAlarmPlaying, setIsTestAlarmPlaying] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
+  const [securityReadiness, setSecurityReadiness] = useState(() =>
+    getDeviceSecurityReadiness()
+  );
+  const [accessibilityWebNote, setAccessibilityWebNote] = useState(false);
   const rootMenuRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -109,8 +117,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {
           opacity: 1,
           y: 0,
-          duration: 0.3,
-          stagger: 0.04,
+          duration: 0.2,
+          stagger: 0.035,
           ease: 'power2.out',
           force3D: true,
           clearProps: 'transform,opacity',
@@ -669,7 +677,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
-            {/* SUB-MENU 3: KEAMANAN & SESI UJIAN (Anti Floating App Otomatis Tanpa Toggle) */}
+            {/* SUB-MENU 3: KEAMANAN & SESI UJIAN (Anti Floating App Otomatis + Aksesibilitas Android) */}
             {subMenu === 'security' && (
               <div className="space-y-5">
                 <section className="app-surface p-5 sm:p-6">
@@ -707,6 +715,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                   </form>
                 </section>
+
+                <ScrollReveal immediate>
+                  <section className="app-surface p-5 sm:p-6 space-y-3.5">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft-tint)] border border-[var(--accent-soft-border)] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-[18px] h-[18px] text-[var(--accent-primary)]" />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                          {t.readinessSectionTitle}
+                        </h2>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                          {securityReadiness.isNativeApk
+                            ? t.readinessModeNative
+                            : t.readinessModeWeb}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--divider-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">
+                        {securityReadiness.accessibilityReady
+                          ? t.readinessAccessibilityActive
+                          : t.readinessAccessibilityGuide}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const opened = openAndroidAccessibilitySettings();
+                          setAccessibilityWebNote(!opened);
+                          if (opened) {
+                            window.setTimeout(
+                              () => setSecurityReadiness(getDeviceSecurityReadiness()),
+                              600
+                            );
+                          }
+                        }}
+                        className="app-btn-secondary btn-press min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
+                      >
+                        <Settings2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                        <span>{t.accessibilityBtn}</span>
+                      </button>
+                    </div>
+
+                    {accessibilityWebNote && (
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {t.accessibilityWebNotice}
+                      </p>
+                    )}
+                  </section>
+                </ScrollReveal>
 
                 <ScrollReveal>
                   <section className="app-surface overflow-hidden divide-y divide-[var(--divider-subtle)]">

@@ -15,6 +15,7 @@ import {
   ExamSettings,
   TerminationReason,
 } from '../types/exam';
+import { attachExamSecurityListeners } from '../utils/examSecurityBridge';
 import { TopStatusBar } from './TopStatusBar';
 
 interface ExamSessionViewProps {
@@ -447,6 +448,15 @@ export const ExamSessionView: React.FC<ExamSessionViewProps> = ({
     window.onAndroidLockTaskExited = () => handleHomeOrScreenExit();
     window.onAndroidStatusBarPulled = () => handleHomeOrScreenExit();
 
+    const detachNativeBridge = attachExamSecurityListeners(
+      () => !sessionFinalizedRef.current,
+      {
+        onViolation: () => {
+          handleHomeOrScreenExit();
+        },
+      }
+    );
+
     const nativeCheck = window.setInterval(syncFloatingRisk, 1500);
 
     window.addEventListener('popstate', onPopState);
@@ -465,6 +475,7 @@ export const ExamSessionView: React.FC<ExamSessionViewProps> = ({
     document.addEventListener('dragstart', blockAction, true);
 
     return () => {
+      detachNativeBridge();
       window.clearInterval(nativeCheck);
       if (blurTimerRef.current !== null) {
         window.clearTimeout(blurTimerRef.current);
