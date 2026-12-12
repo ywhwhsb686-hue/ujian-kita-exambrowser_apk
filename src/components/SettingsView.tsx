@@ -113,12 +113,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.settings-root-row',
-        { opacity: 0, y: 10 },
+        { opacity: 0.94, y: 8 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.2,
-          stagger: 0.035,
+          duration: 0.18,
+          stagger: 0.03,
           ease: 'power2.out',
           force3D: true,
           clearProps: 'transform,opacity',

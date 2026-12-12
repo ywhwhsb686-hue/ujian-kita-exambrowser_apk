@@ -44,12 +44,12 @@ export const HomePortalView: React.FC<HomePortalViewProps> = ({
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.home-gsap-stagger',
-        { opacity: 0, y: 12 },
+        { opacity: 0.94, y: 8 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.22,
-          stagger: 0.045,
+          duration: 0.2,
+          stagger: 0.04,
           ease: 'power2.out',
           force3D: true,
           clearProps: 'transform,opacity',

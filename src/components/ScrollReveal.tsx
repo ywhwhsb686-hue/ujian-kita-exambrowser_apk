@@ -26,11 +26,11 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       if (immediate) {
         gsap.fromTo(
           node,
-          { opacity: 0, y: 10 },
+          { opacity: 0.94, y: 8 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.2,
+            duration: 0.18,
             delay,
             ease: 'power2.out',
             force3D: true,
@@ -40,18 +40,18 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       } else {
         gsap.fromTo(
           node,
-          { opacity: 0, y: 12 },
+          { opacity: 0.94, y: 8 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.22,
+            duration: 0.2,
             delay,
             ease: 'power2.out',
             force3D: true,
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: node,
-              start: 'top 94%',
+              start: 'top 95%',
               once: true,
             },
           }

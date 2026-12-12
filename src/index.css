@@ -86,8 +86,14 @@
 }
 
 html,
-body {
+body,
+#root {
   min-height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 1 !important;
+  visibility: visible !important;
+  background-color: var(--glass-base, #dde7e0);
   font-family: var(--font-sans);
   color: var(--text-primary);
   overscroll-behavior-y: contain;
@@ -99,6 +105,12 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+.app-smooth-surface {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {

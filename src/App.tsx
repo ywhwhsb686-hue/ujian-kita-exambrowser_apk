@@ -469,7 +469,7 @@ export default function App() {
     <div
       data-ui-style={settings.uiStyle}
       data-palette={settings.colorPalette}
-      className="exam-no-select min-h-[100dvh] flex flex-col relative overflow-x-clip"
+      className="app-smooth-surface exam-no-select min-h-[100dvh] flex flex-col relative overflow-x-clip"
     >
       {/* Lapisan cahaya latar GPU-friendly khusus mode Liquid Glass (tanpa filter blur berat) */}
       <div
@@ -613,14 +613,14 @@ export default function App() {
               )}
             </AnimatePresence>
 
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={activeTab}
-                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                initial={shouldReduceMotion ? false : { opacity: 0.94, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.94, y: -4 }}
                 transition={{
-                  duration: shouldReduceMotion ? 0 : 0.17,
+                  duration: shouldReduceMotion ? 0 : 0.15,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 onAnimationComplete={() => {

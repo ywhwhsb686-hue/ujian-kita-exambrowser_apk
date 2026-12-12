@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -21,6 +23,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -46,9 +49,28 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        applyWindowAndWebViewTheme();
         applyBaseSecurityFlags();
         registerNativeWebBridge();
         registerBackPressGuard();
+    }
+
+    private void applyWindowAndWebViewTheme() {
+        try {
+            int bgColor = Color.parseColor("#DDE7E0");
+            getWindow().setBackgroundDrawable(new ColorDrawable(bgColor));
+            if (getWindow().getDecorView() != null) {
+                getWindow().getDecorView().setBackgroundColor(bgColor);
+            }
+            if (bridge != null && bridge.getWebView() != null) {
+                WebView webView = bridge.getWebView();
+                webView.setBackgroundColor(bgColor);
+                WebSettings ws = webView.getSettings();
+                ws.setJavaScriptEnabled(true);
+                ws.setDomStorageEnabled(true);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void applyBaseSecurityFlags() {
@@ -265,6 +287,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        applyWindowAndWebViewTheme();
         applyBaseSecurityFlags();
         if (examModeActive) {
             enableImmersiveFullScreen();
