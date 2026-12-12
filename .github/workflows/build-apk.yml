@@ -1,0 +1,167 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Ujian Kita - ExamBrowser Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Verify Java environment
+        run: |
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          JAVA_MAJOR=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}' | awk -F '.' '{if ($1 == "1") print $2; else print $1}')
+          if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 17 ]; then
+            echo "Java 17 atau lebih baru diperlukan (terdeteksi: $JAVA_MAJOR)."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build web bundle (dist)
+        run: npm run build
+
+      - name: Initialize & sync Capacitor Android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          chmod +x android/gradlew
+
+      # Catatan: Penguncian bilah status (status bar) dan blokir floating app / split screen
+      # di level sistem Android dijalankan oleh lapisan native Android (MainActivity / AndroidManifest)
+      # di dalam folder android/ saat APK berjalan di perangkat.
+      - name: Build debug APK
+        run: |
+          set -e
+          cd android
+          ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Verify debug APK
+        id: verify_apk
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "File APK tidak ditemukan atau kosong di $APK_PATH"
+            if [ -d "android/app/build/outputs/apk" ]; then
+              find android/app/build/outputs/apk -type f -name "*.apk"
+            fi
+            exit 1
+          fi
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          ls -lh "$APK_PATH"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare APK release asset
+        id: prepare_asset
+        run: |
+          RELEASE_DIR=$(mktemp -d)
+          cp "android/app/build/outputs/apk/debug/app-debug.apk" "$RELEASE_DIR/app-debug.apk"
+          if [ ! -s "$RELEASE_DIR/app-debug.apk" ]; then
+            echo "Gagal menyiapkan aset rilis app-debug.apk"
+            exit 1
+          fi
+          echo "asset_path=$RELEASE_DIR/app-debug.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK to GitHub Releases
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh --version
+          ASSET_PATH="${{ steps.prepare_asset.outputs.asset_path }}"
+          if [ ! -f "$ASSET_PATH" ] || [ ! -s "$ASSET_PATH" ]; then
+            echo "Aset APK tidak valid: $ASSET_PATH"
+            exit 1
+          fi
+          case "$ASSET_PATH" in
+            */app-debug.apk) ;;
+            *)
+              echo "Nama file aset rilis harus app-debug.apk"
+              exit 1
+              ;;
+          esac
+
+          TAG="debug-apk-build-${{ github.run_number }}-${{ github.run_attempt }}"
+          TITLE="Debug APK Build #${{ github.run_number }}"
+
+          gh release create "$TAG" "$ASSET_PATH" \
+            --target "${{ github.sha }}" \
+            --title "$TITLE" \
+            --latest \
+            --notes "Debug APK otomatis untuk **Ujian Kita - ExamBrowser** yang dibangun oleh GitHub Actions.
+          - Run number: ${{ github.run_number }}
+          - Run attempt: ${{ github.run_attempt }}
+          - Commit SHA: ${{ github.sha }}
+          - APK ini ditujukan untuk pengujian (ditandatangani dengan debug keystore sementara, bukan rilis produksi Play Store)."
+
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_title=$TITLE" >> "$GITHUB_OUTPUT"
+
+      - name: Report APK download result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DIRECT_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/app-debug.apk"
+          if [ "${{ steps.publish_release.outcome }}" = "success" ]; then
+            TAG="${{ steps.publish_release.outputs.release_tag }}"
+            echo "Release tag: $TAG"
+            echo "Release title: ${{ steps.publish_release.outputs.release_title }}"
+            gh release view "$TAG"
+            echo "APK filename: app-debug.apk"
+            echo "DIRECT APK DOWNLOAD: $DIRECT_URL"
+            {
+              echo "### DIRECT APK DOWNLOAD"
+              echo ""
+              echo "$DIRECT_URL"
+              echo ""
+              echo "Artifact cadangan \`app-debug-apk\` juga tetap tersedia di halaman GitHub Actions run ini."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Publikasi GitHub Release gagal, namun build APK dan artifact cadangan app-debug-apk tetap tersedia."
+            {
+              echo "### Status Build APK"
+              echo ""
+              echo "APK debug berhasil dibuat dan tersimpan pada artifact GitHub Actions bernama \`app-debug-apk\`, tetapi publikasi ke GitHub Releases gagal."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
